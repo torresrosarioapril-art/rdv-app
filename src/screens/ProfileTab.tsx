@@ -170,7 +170,7 @@ function toCard(p: Record<string, any>, x: Record<string, any>): MemberCard {
 function LookingFor({ priv, onEdit }: { priv: Record<string, any>; onEdit: () => void }) {
   const rows: [string, string][] = [
     ['Age', `${priv.desired_age_min}–${priv.desired_age_max}`],
-    ['Nationality', (priv.desired_nationalities ?? []).length ? priv.desired_nationalities.join(', ') : 'Any'],
+    ['Nationality', (priv.excluded_nationalities ?? []).length ? `All except ${priv.excluded_nationalities.join(', ')}` : (priv.desired_nationalities ?? []).length ? priv.desired_nationalities.join(', ') : 'Any'],
     ['Religion', priv.desired_religion || 'Any'],
     ['Faith', priv.religion_flexible ? 'Flexible: open to a different faith' : 'Same faith only'],
     ['Children in future', priv.kids_flexible ? 'Flexible' : 'Must match my answer'],

@@ -39,7 +39,7 @@ const PROFILE_KEYS = ['display_name', 'gender', 'nationality', 'country_residenc
   'drinking', 'smoking', 'relocation', 'headline', 'bio', 'prompts', 'photos', 'photo_prompts', 'fav_place', 'voice_intro_path', 'linkedin_url',
   'marital_status', 'has_children', 'children_count'];
 const PRIVATE_KEYS = ['legal_name', 'birth_date', 'birth_time', 'birth_city', 'birth_country', 'religion_flexible', 'kids_flexible',
-  'drinking_tolerance', 'smoking_tolerance', 'desired_age_min', 'desired_age_max', 'desired_nationalities', 'desired_religion',
+  'drinking_tolerance', 'smoking_tolerance', 'desired_age_min', 'desired_age_max', 'desired_nationalities', 'excluded_nationalities', 'desired_religion',
   'verification_video_path', 'birth_lat', 'birth_lng', 'preferred_plan', 'desired_marital_status', 'partner_children_ok'];
 
 const clean = (v: unknown) => (v === '' || v === undefined ? null : v);
@@ -417,23 +417,53 @@ function StepLifestyle({ f, set }: StepProps) {
 
 function StepPartner({ f, set }: StepProps) {
   const chosen: string[] = f.desired_nationalities ?? [];
+  const excluded: string[] = f.excluded_nationalities ?? [];
   const [pick, setPick] = useState('');
+  const [natMode, setNatMode] = useState<'any' | 'only' | 'except'>(excluded.length ? 'except' : chosen.length ? 'only' : 'any');
+  const [natQ, setNatQ] = useState('');
+  const chooseMode = (m: 'any' | 'only' | 'except') => {
+    setNatMode(m);
+    if (m !== 'only') set('desired_nationalities', []);
+    if (m !== 'except') set('excluded_nationalities', []);
+  };
+  const toggleExcluded = (n: string) => set('excluded_nationalities', excluded.includes(n) ? excluded.filter((c) => c !== n) : [...excluded, n]);
   return (
     <Card className="space-y-5">
       <Grid>
         <Field label="Youngest age"><Input type="number" min={18} max={80} value={f.desired_age_min ?? 25} onChange={(e) => set('desired_age_min', e.target.value)} /></Field>
         <Field label="Oldest age"><Input type="number" min={18} max={90} value={f.desired_age_max ?? 45} onChange={(e) => set('desired_age_max', e.target.value)} /></Field>
       </Grid>
-      <Field label="Nationalities" hint="Leave empty for any nationality.">
-        <div className="flex gap-2">
-          <Select options={NATIONALITIES.filter((n) => !chosen.includes(n))} value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Any nationality" />
-          <Button type="button" variant="outline" onClick={() => { if (pick) { set('desired_nationalities', [...chosen, pick]); setPick(''); } }}>Add</Button>
-        </div>
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          {chosen.map((n) => (
-            <button key={n} type="button" onClick={() => set('desired_nationalities', chosen.filter((c) => c !== n))} className="cursor-pointer"><Badge>{n} ×</Badge></button>
+      <Field label="Nationalities">
+        <div className="grid grid-cols-3 gap-1.5 mb-3">
+          {([['any', 'Any'], ['only', 'Only these'], ['except', 'All except']] as const).map(([k, l]) => (
+            <button key={k} type="button" onClick={() => chooseMode(k)}
+              className={`rounded-xl border px-2 py-2 text-xs font-medium cursor-pointer ${natMode === k ? 'border-gold bg-gold-soft text-ink' : 'border-navy/20 dark:border-white/15'}`}>{l}</button>
           ))}
         </div>
+        {natMode === 'any' && <p className="text-xs text-slate-500">You'll see members of every nationality.</p>}
+        {natMode === 'only' && (<>
+          <div className="flex gap-2">
+            <Select options={NATIONALITIES.filter((n) => !chosen.includes(n))} value={pick} onChange={(e) => setPick(e.target.value)} placeholder="Choose a nationality" />
+            <Button type="button" variant="outline" onClick={() => { if (pick) { set('desired_nationalities', [...chosen, pick]); setPick(''); } }}>Add</Button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {chosen.map((n) => (
+              <button key={n} type="button" onClick={() => set('desired_nationalities', chosen.filter((c) => c !== n))} className="cursor-pointer"><Badge>{n} ×</Badge></button>
+            ))}
+          </div>
+        </>)}
+        {natMode === 'except' && (<>
+          <p className="text-xs text-slate-500 mb-2">Everyone is included. Untick the nationalities you don't want to see{excluded.length ? ` (${excluded.length} unticked)` : ''}.</p>
+          <Input placeholder="Search nationality" value={natQ} onChange={(e) => setNatQ(e.target.value)} />
+          <div className="mt-2 max-h-60 overflow-y-auto rounded-xl border border-navy/10 dark:border-white/10 divide-y divide-navy/5 dark:divide-white/5">
+            {NATIONALITIES.filter((n) => n.toLowerCase().includes(natQ.trim().toLowerCase())).map((n) => (
+              <label key={n} className="flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer">
+                <input type="checkbox" className="accent-[#c9a24a] w-4 h-4" checked={!excluded.includes(n)} onChange={() => toggleExcluded(n)} />
+                <span className={excluded.includes(n) ? 'text-slate-400 line-through' : ''}>{n}</span>
+              </label>
+            ))}
+          </div>
+        </>)}
       </Field>
       <Field label="Religion" hint="If you pick a specific religion, only members of that religion will be shown to you.">
         <Select options={RELIGIONS} placeholder="Any religion" value={f.desired_religion ?? ''} onChange={(e) => set('desired_religion', e.target.value)} />
@@ -576,7 +606,7 @@ function StepReview({ f, goTo }: { f: Form; goTo: (n: number) => void }) {
     ['Religion', `${f.religion ?? '—'}${f.religion_flexible ? ' (flexible)' : ''}`, 2],
     ['Marriage timeline', labelOf(TIMELINE, f.marriage_timeline), 2], ['Children', `${labelOf(KIDS, f.kids)}${f.kids_flexible ? ' (flexible)' : ''}`, 2],
     ['Drinking / smoking', `${labelOf(HABITS, f.drinking)} / ${labelOf(HABITS, f.smoking)}`, 2], ['Relocation', labelOf(RELOCATION, f.relocation), 2],
-    ['Looking for', `${f.desired_age_min}–${f.desired_age_max}, ${(f.desired_nationalities ?? []).join(', ') || 'any nationality'}, ${f.desired_religion || 'any religion'}`, 3], ['Partner filters', `${labelOf(DESIRED_MARITAL, desiredMaritalChoice(f.desired_marital_status))}; partner with children: ${labelOf(PARTNER_CHILDREN, f.partner_children_ok ?? 'any')}`, 3],
+    ['Looking for', `${f.desired_age_min}–${f.desired_age_max}, ${(f.excluded_nationalities ?? []).length ? `all nationalities except ${f.excluded_nationalities.join(', ')}` : (f.desired_nationalities ?? []).join(', ') || 'any nationality'}, ${f.desired_religion || 'any religion'}`, 3], ['Partner filters', `${labelOf(DESIRED_MARITAL, desiredMaritalChoice(f.desired_marital_status))}; partner with children: ${labelOf(PARTNER_CHILDREN, f.partner_children_ok ?? 'any')}`, 3],
     ['Photos', String((f.photos ?? []).length), 4], ['Voice intro', f.voice_intro_path ? 'Yes' : 'No', 4],
     ['Video ID', f.verification_video_path ? 'Received' : 'Missing', 0],
     ['Place of birth', [f.birth_city, f.birth_country].filter(Boolean).join(', '), 2],
