@@ -1,4 +1,5 @@
 import { DUBAI_AREAS } from '@/config/app';
+import { LocationShareButton } from '@/components/LocationShare';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, CalendarCheck, CalendarPlus, Check, Clock, Hand, ImagePlus, MapPin, MessageCircle, Mic, Send, Trash2, X,
@@ -228,6 +229,7 @@ function Thread({ m, me, gender, onBack, onChanged, focusInv, onFocused }: {
             <span className="hidden sm:inline-flex shrink-0"><ScoreBadge score={m.score} band={m.band ?? undefined} /></span>
           </>}
         </button>
+        <LocationShareButton matchId={m.match_id} name={partner.name} />
         <SafetyMenu memberId={partner.id} name={partner.name} onDone={() => { onBack(); onChanged(); }} />
       </div>
 

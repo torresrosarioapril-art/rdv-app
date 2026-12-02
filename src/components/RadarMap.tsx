@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MLMap } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { LocateFixed, Minus, Plus } from 'lucide-react';
-import type { MemberCard } from '@/lib/api';
-import { Photo, cx } from '@/components/ui';
+import type { MemberCard, RadarArea } from '@/lib/api';
+import { Photo } from '@/components/ui';
 
 type Pos = { lat: number; lng: number };
 
@@ -49,12 +49,12 @@ function rangeCircle(c: Pos, km: number, n = 96): GeoJSON.Feature<GeoJSON.Polygo
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [pts] } };
 }
 
-function heatPoints(items: MemberCard[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
+function heatPoints(areas: RadarArea[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: 'FeatureCollection',
-    features: items.filter((m) => m.lat != null && m.lng != null).map((m) => ({
-      type: 'Feature', properties: { w: Math.max(0.3, (m.score ?? 60) / 100) },
-      geometry: { type: 'Point', coordinates: [m.lng as number, m.lat as number] },
+    features: areas.map((a) => ({
+      type: 'Feature', properties: { w: Math.min(1, 0.3 + a.count * 0.15) },
+      geometry: { type: 'Point', coordinates: [a.lng, a.lat] },
     })),
   };
 }
@@ -70,12 +70,13 @@ export function heartPath(w: number, h: number) {
 function isDark() { return document.documentElement.classList.contains('dark'); }
 
 /**
- * Snap Map style radar: a real, draggable map of the area with each nearby compatible member
- * as a photo pin. Pin positions arrive already rounded (about 300 m) and shifted by the server,
- * so the map never knows anyone's exact spot.
+ * Radar map. Strangers appear only as a count per area ("Dubai Marina · 4"): the server never sends
+ * their position. Photo pins are shown only for matches who chose to share their location with you
+ * (about 300 m, or exact during a meet-up both of you switched on).
  */
-export default function RadarMap({ pos, items, radiusKm, onSelect, youLabel }: {
-  pos: Pos; items: MemberCard[]; radiusKm: number; onSelect: (m: MemberCard) => void; youLabel?: string;
+export default function RadarMap({ pos, areas, pins, radiusKm, onArea, onSelect, youLabel }: {
+  pos: Pos; areas: RadarArea[]; pins: MemberCard[]; radiusKm: number;
+  onArea: (a: RadarArea) => void; onSelect: (m: MemberCard) => void; youLabel?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -112,7 +113,7 @@ export default function RadarMap({ pos, items, radiusKm, onSelect, youLabel }: {
       map.addSource('range', { type: 'geojson', data: rangeCircle(pos, radiusKm) });
       map.addLayer({ id: 'range-fill', type: 'fill', source: 'range', paint: { 'fill-color': '#c9a24a', 'fill-opacity': 0.05 } });
       map.addLayer({ id: 'range-line', type: 'line', source: 'range', paint: { 'line-color': '#c9a24a', 'line-opacity': 0.7, 'line-width': 1.5, 'line-dasharray': [2, 2] } });
-      map.addSource('heat', { type: 'geojson', data: heatPoints(items) });
+      map.addSource('heat', { type: 'geojson', data: heatPoints(areas) });
       map.addLayer({
         id: 'heat', type: 'heatmap', source: 'heat',
         paint: {
@@ -149,11 +150,11 @@ export default function RadarMap({ pos, items, radiusKm, onSelect, youLabel }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [radiusKm, ready]);
 
-  // Busy-area glow from the members currently shown
+  // Busy-area glow
   useEffect(() => {
     const m = mapRef.current; if (!m || !ready) return;
-    (m.getSource('heat') as GeoJSONSource | undefined)?.setData(heatPoints(items));
-  }, [items, ready]);
+    (m.getSource('heat') as GeoJSONSource | undefined)?.setData(heatPoints(areas));
+  }, [areas, ready]);
 
   const map = mapRef.current;
   const w = box.current?.clientWidth ?? 0, h = box.current?.clientHeight ?? 0;
@@ -163,7 +164,7 @@ export default function RadarMap({ pos, items, radiusKm, onSelect, youLabel }: {
   if (failed) {
     return (
       <div className="h-full w-full flex items-center justify-center text-center text-sm text-slate-500 p-6">
-        The map could not load. Check your connection; the list of members nearby still works.
+        The map could not load. Check your connection; the list of areas below still works.
       </div>
     );
   }
@@ -173,28 +174,41 @@ export default function RadarMap({ pos, items, radiusKm, onSelect, youLabel }: {
       {/* Inline size: the map library sets position: relative on this element, which would collapse an inset-0 box */}
       <div ref={box} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        {ready && items.map((m) => {
+        {ready && areas.map((a) => {
+          const p = proj(a);
+          if (!p || p.x < -40 || p.y < -40 || p.x > w + 40 || p.y > h + 40) return null;
+          return (
+            <button key={a.name + a.lat} onClick={() => onArea(a)} aria-label={`${a.count} compatible in ${a.name}`}
+              style={{ left: p.x, top: p.y }}
+              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer group">
+              <span className="relative flex items-center justify-center w-12 h-12 rounded-full bg-gold-soft/90 text-ink border-2 border-white dark:border-navy-2 shadow-lg group-active:scale-95 transition">
+                <span className="absolute inset-0 rounded-full bg-gold/30 animate-ping opacity-40" />
+                <span className="relative text-base font-semibold">{a.count}</span>
+              </span>
+              <span className="mt-1 rounded-full bg-white/90 dark:bg-navy-2/90 text-[10px] font-semibold text-ink dark:text-ivory-2 px-1.5 py-px shadow-sm whitespace-nowrap">{a.name}</span>
+            </button>
+          );
+        })}
+        {ready && pins.map((m) => {
           if (m.lat == null || m.lng == null) return null;
           const p = proj({ lat: m.lat, lng: m.lng });
           if (!p || p.x < -30 || p.y < -30 || p.x > w + 30 || p.y > h + 30) return null;
-          const strong = (m.score ?? 0) >= 75;
+          const exact = m.share_mode === 'exact';
           return (
-            <button key={m.id} onClick={() => onSelect(m)} aria-label={`${m.name}, ${m.score ?? ''}% match`}
+            <button key={m.id} onClick={() => onSelect(m)} aria-label={`${m.name}, your match`}
               style={{ left: p.x, top: p.y }}
               className="pointer-events-auto absolute -translate-x-1/2 -translate-y-full flex flex-col items-center cursor-pointer group">
-              <span className={cx('relative block w-12 h-12 rounded-full border-[2.5px] shadow-lg bg-white dark:bg-navy-2 group-active:scale-95 transition',
-                strong ? 'border-gold' : 'border-gold-soft')}>
+              <span className="relative block w-12 h-12 rounded-full border-[2.5px] border-gold shadow-lg bg-white dark:bg-navy-2 group-active:scale-95 transition">
                 <span className="block w-full h-full rounded-full overflow-hidden">
                   <Photo path={m.photos?.[0]} alt="" className="w-full h-full" />
                 </span>
-                <span className="absolute -top-1.5 -right-3 rounded-full bg-ink text-gold-soft text-[10px] font-semibold px-1.5 py-px shadow whitespace-nowrap flex items-center gap-0.5">
-                  {m.likes_you && !m.matched && <svg aria-label="Interested in you" viewBox="0 0 24 22" className="w-2.5 h-2.5"><path d={heartPath(24, 22)} fill="#e11d48" /></svg>}
-                  {m.score ?? ''}%
+                <span className="absolute -top-1.5 -right-4 rounded-full bg-ink text-gold-soft text-[10px] font-semibold px-1.5 py-px shadow whitespace-nowrap">
+                  {exact ? 'Meet-up' : 'Match'}
                 </span>
               </span>
               <span className="w-[2px] h-3.5 rounded-full bg-ink dark:bg-gold-soft" />
               <svg aria-hidden="true" viewBox="0 0 14 13" className="w-3.5 h-[13px] -mt-px drop-shadow">
-                <path d={heartPath(14, 13)} fill={strong ? '#c9a24a' : '#e2c992'} stroke="#ffffff" strokeWidth="1" />
+                <path d={heartPath(14, 13)} fill="#c9a24a" stroke="#ffffff" strokeWidth="1" />
               </svg>
             </button>
           );

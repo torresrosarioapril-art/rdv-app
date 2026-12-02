@@ -65,6 +65,10 @@ export interface MemberCard {
   lat?: number;
   lng?: number;
   last_active_min?: number;
+  area?: string;
+  distance_band?: string;
+  match_id?: string;
+  share_mode?: 'approx' | 'exact';
 }
 
 export interface Batch {
@@ -72,7 +76,8 @@ export interface Batch {
   swipe_credits: number; items: MemberCard[];
 }
 export interface Drops { week_start: string; cap: number; per_day?: number | null; delivered?: number; next_drop_at: string; items: MemberCard[] }
-export interface RadarResult { radius_km: number; cap: number | null; blur_m?: number; items: MemberCard[]; hidden?: number; hidden_strong?: number; strong_min?: number; unlock_until?: string | null; unlock_price_aed?: number | null; unlock_hours?: number }
+export interface RadarArea { name: string; lat: number; lng: number; count: number; top: number }
+export interface RadarResult { radius_km: number; cap: number | null; used_today?: number; remaining?: number | null; total?: number; areas?: RadarArea[]; pins?: MemberCard[]; blur_m?: number; items: MemberCard[]; hidden?: number; hidden_strong?: number; strong_min?: number; unlock_until?: string | null; unlock_price_aed?: number | null; unlock_hours?: number }
 
 export interface PlanLimits {
   plan: Plan; label: string; price_aed: number; swipes_per_day: number; drops_per_week: number;
@@ -232,6 +237,12 @@ export const setPrivacy = (mode: Privacy) => rpc<void>('set_privacy', { p_mode: 
 export const radar = (radiusKm: number, minScore: number) =>
   rpc<RadarResult>('radar', { p_radius_km: radiusKm, p_min_score: minScore });
 export const radarConnect = (target: string) => rpc<{ matched: boolean; match_id: string | null; already?: boolean }>('radar_connect', { p_target: target });
+export const radarPass = (target: string) => rpc<{ ok: boolean }>('radar_pass', { p_target: target });
+export type ShareMode = 'approx' | 'exact';
+export interface MatchShare { mine: { mode: ShareMode; until: string | null } | null; theirs: { mode: ShareMode; until: string | null } | null }
+export const getMatchShare = (match: string) => rpc<MatchShare>('get_match_share', { p_match: match });
+export const setMatchShare = (match: string, mode: ShareMode | 'off', hours?: number) =>
+  rpc<MatchShare>('set_match_share', { p_match: match, p_mode: mode, p_hours: hours ?? 2 });
 export const addSafeZone = (label: string, lat: number, lng: number, radius?: number) =>
   rpc<string>('add_safe_zone', { p_label: label, p_lat: lat, p_lng: lng, p_radius_m: radius ?? null });
 export async function listSafeZones() {
