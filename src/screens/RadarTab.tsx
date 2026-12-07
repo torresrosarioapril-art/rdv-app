@@ -48,8 +48,11 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
   const [consented, setConsented] = useState(!!status.consents.location);
   const [pos, setPos] = useState<Pos | null>(null);
   const [geoErr, setGeoErr] = useState('');
-  const [privacy, setPriv] = useState<Privacy>(status.privacy === 'ghost' ? 'ghost' : 'blur');
-  useEffect(() => { setPriv(status.privacy === 'ghost' ? 'ghost' : 'blur'); }, [status.privacy]);
+  const norm = (p?: string | null): Privacy => (p === 'ghost' ? 'ghost' : p === 'map' ? 'map' : 'blur');
+  const [privacy, setPriv] = useState<Privacy>(norm(status.privacy));
+  useEffect(() => { setPriv(norm(status.privacy)); }, [status.privacy]);
+  const [mapConsent, setMapConsent] = useState(false);
+  const [zonesOpen, setZonesOpen] = useState(false);
   const [inZone, setInZone] = useState(false);
   const [radius, setRadius] = useState(RADAR.defaultRadiusKm);
   const [minScore, setMinScore] = useState(0);
@@ -63,7 +66,7 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
   const [unlockPrice, setUnlockPrice] = useState<number | null>(null);
   const [unlockHours, setUnlockHours] = useState(24);
   const [selected, setSelected] = useState<MemberCard | null>(null);
-  const [stack, setStack] = useState<{ area: string | null } | null>(null);
+  const [stack, setStack] = useState<{ area: string | null; focus?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const lastSent = useRef(0);
 
@@ -104,10 +107,20 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
     return () => { clearTimeout(t); clearInterval(i); };
   }, [scan, pos]);
 
-  const changePrivacy = async (p: Privacy) => {
+  const changePrivacy = async (p: Privacy, confirmed = false) => {
+    if (p === 'map' && !confirmed) { setMapConsent(true); return; }
+    const before = privacy;
     setPriv(p);
-    try { await setPrivacy(p); toast(p === 'ghost' ? "You're hidden from the radar" : 'You show up on the radar by area only'); refreshStatus(); }
-    catch (e) { toast(e instanceof Error ? e.message : 'Could not change', 'err'); }
+    try {
+      await setPrivacy(p);
+      toast(p === 'ghost' ? "You're hidden from the radar" : p === 'map' ? 'Compatible members can now see your pin, to about 300 m' : 'You show up on the radar by area only');
+      refreshStatus();
+    } catch (e) {
+      setPriv(before);
+      const msg = e instanceof Error ? e.message : 'Could not change';
+      toast(msg, 'err');
+      if (/Safe Zone/i.test(msg)) setZonesOpen(true);
+    }
   };
 
   const [mutual, setMutual] = useState<{ id: string; name: string } | null>(null);
@@ -146,8 +159,11 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
   }
 
   const zoneHidden = inZone && privacy !== 'ghost';
-  const visibilitySummary = privacy === 'ghost' ? 'Hidden (Ghost)' : zoneHidden ? 'Hidden by a Safe Zone' : 'Visible by area only';
-  const stackCards = stack ? items.filter((m) => !stack.area || m.area === stack.area) : [];
+  const visibilitySummary = privacy === 'ghost' ? 'Hidden (Ghost)' : zoneHidden ? 'Hidden by a Safe Zone' : privacy === 'map' ? 'On the map, about 300 m' : 'Visible by area only';
+  const stackCards = stack
+    ? (stack.focus ? [...items.filter((m) => m.id === stack.focus), ...items.filter((m) => m.id !== stack.focus)] : items.filter((m) => !stack.area || m.area === stack.area))
+    : [];
+  const mapPins = [...pins, ...items.filter((m) => m.on_map && m.lat != null)];
   const current = stackCards[0];
   const likesYou = items.filter((m) => m.likes_you).length;
   const outOfToday = remaining === 0;
@@ -161,7 +177,7 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
               className={cx('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium cursor-pointer bg-ink text-gold-soft dark:bg-transparent dark:border',
                 privacy === 'ghost' || zoneHidden ? 'dark:border-gold/40 dark:text-gold' : 'dark:border-emerald-400/40 dark:text-emerald-300')}>
               {privacy === 'ghost' || zoneHidden ? <EyeOff className="w-3.5 h-3.5" /> : <RadarRings className="w-3.5 h-3.5 text-emerald-300" />}
-              {privacy === 'ghost' ? 'Ghost' : zoneHidden ? 'Safe Zone' : 'Visible'}
+              {privacy === 'ghost' ? 'Ghost' : zoneHidden ? 'Safe Zone' : privacy === 'map' ? 'On map' : 'Visible'}
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-1.5">
@@ -172,7 +188,8 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
           <div className="relative -mx-4 h-[58vh] min-h-[340px] max-h-[620px] overflow-hidden border-y border-gold/30 bg-ivory dark:bg-navy-2">
             {pos ? (
               <Suspense fallback={<div className="h-full flex items-center justify-center text-sm text-slate-500">Loading the map…</div>}>
-                <RadarMap pos={pos} areas={areas} pins={pins} radiusKm={radius} onSelect={setSelected}
+                <RadarMap pos={pos} areas={areas} pins={mapPins} radiusKm={radius}
+                  onSelect={(m) => (m.matched ? setSelected(m) : setStack({ area: null, focus: m.id }))}
                   onArea={(a) => setStack({ area: a.name })}
                   youLabel={nearestArea(pos) ? `You · ${nearestArea(pos)}` : 'You'} />
               </Suspense>
@@ -262,10 +279,10 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
         <h2 className="font-display text-lg pt-3">Radar settings</h2>
         <Card className="!p-0 divide-y divide-gold/20 dark:divide-white/10 overflow-hidden">
           <SettingRow icon={privacy === 'ghost' ? <EyeOff className="w-4 h-4" /> : <RadarRings className="w-4 h-4" />} title="How others see you" summary={visibilitySummary}>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {VISIBILITY.map((p) => (
                 <button key={p.id} onClick={() => changePrivacy(p.id as Privacy)} className={cx('rounded-xl border p-3 text-left cursor-pointer', privacy === p.id ? 'border-gold bg-gold/10' : 'border-slate-200 bg-white dark:bg-transparent dark:border-white/10')}>
-                  <div className="flex items-center gap-1.5 text-[13px] font-semibold">{p.id === 'ghost' ? <EyeOff className="w-4 h-4 text-gold" /> : <RadarRings className="w-4 h-4 text-gold" />}{p.label}</div>
+                  <div className="flex items-center gap-1.5 text-[13px] font-semibold">{p.id === 'ghost' ? <EyeOff className="w-4 h-4 text-gold" /> : p.id === 'map' ? <MapPin className="w-4 h-4 text-gold" /> : <RadarRings className="w-4 h-4 text-gold" />}{p.label}</div>
                   <div className="text-[10.5px] leading-snug text-slate-500 dark:text-slate-400 mt-1">{p.hint}</div>
                 </button>
               ))}
@@ -273,7 +290,7 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
             <p className="text-[11px] text-slate-500">To show your pin to a match, open your chat with them and tap the location button.</p>
           </SettingRow>
           <NearbyAlerts uid={status.user_id} />
-          <SettingRow icon={<ShieldCheck className="w-4 h-4" />} title="Safe Zones" summary={status.safe_zones_enabled ? 'Automatic Ghost at your saved places' : 'Locked · one-time add-on'}>
+          <SettingRow open={zonesOpen} icon={<ShieldCheck className="w-4 h-4" />} title="Safe Zones" summary="Free · hidden automatically at home or work">
             <SafeZones status={status} bare />
           </SettingRow>
         </Card>
@@ -281,7 +298,7 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
 
       {/* One profile at a time: I'm interested or Pass */}
       <Modal open={!!stack} onClose={() => { stackOpen.current = false; setStack(null); scan(); }} wide
-        title={stack?.area ? `Nearby · ${stack.area}` : 'Nearby now'}
+        title={stack?.focus ? 'Nearby now' : stack?.area ? `Nearby · ${stack.area}` : 'Nearby now'}
         actions={current && <SafetyMenu memberId={current.id} name={current.name} onDone={() => { decided(current); }} />}>
         {current ? (
           <>
@@ -308,6 +325,21 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
               : 'Try another area or a wider radius, or check back later.'}
           </Empty>
         )}
+      </Modal>
+
+      <Modal open={mapConsent} onClose={() => setMapConsent(false)} title="Show your pin on the map?">
+        <div className="space-y-3 text-sm">
+          <p>Compatible, verified members on the radar will see your photo pin, rounded to about 300 m and shifted a little each day. Never your exact spot.</p>
+          <ul className="list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-300">
+            <li>You need at least one Safe Zone (for example home or work). Inside it you're hidden automatically.</li>
+            <li>Only members who pass your filters and theirs can see you. People you block never can.</li>
+            <li>You can switch back to By area or Ghost at any time.</li>
+          </ul>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="ghost" onClick={() => setMapConsent(false)}>Not now</Button>
+            <Button onClick={() => { setMapConsent(false); changePrivacy('map', true); }}><MapPin className="w-4 h-4" />I agree, show my pin</Button>
+          </div>
+        </div>
       </Modal>
 
       {/* A match who shares their location with you */}
@@ -379,8 +411,9 @@ export function NearbyAlerts({ uid }: { uid: string }) {
 }
 
 /** One collapsible row of the Radar settings list: same look for every setting. */
-export function SettingRow({ icon, title, summary, children }: { icon: React.ReactNode; title: string; summary: string; children: React.ReactNode }) {
+export function SettingRow({ icon, title, summary, children, open: forceOpen }: { icon: React.ReactNode; title: string; summary: string; children: React.ReactNode; open?: boolean }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
   return (
     <div>
       <button onClick={() => setOpen((o) => !o)} className="w-full flex items-center gap-3 p-3.5 text-left cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">

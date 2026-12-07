@@ -191,6 +191,7 @@ export const labelOf = <T extends { value: string; label: string }>(list: readon
 /** Location visibility on the radar. Exact sharing is off for safety (server: app_config.radar.allow_exact). */
 export const VISIBILITY = [
   { id: 'blur', label: 'By area', hint: 'Strangers see only your area. Your pin only for matches you choose' },
+  { id: 'map', label: 'On the map', hint: 'Compatible members see your photo pin, about 300 m. Needs a Safe Zone' },
   { id: 'ghost', label: 'Hidden (Ghost)', hint: 'Invisible to everyone on the radar' },
 ] as const;
 

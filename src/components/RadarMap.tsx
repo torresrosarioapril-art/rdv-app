@@ -195,7 +195,7 @@ export default function RadarMap({ pos, areas, pins, radiusKm, onArea, onSelect,
           if (!p || p.x < -30 || p.y < -30 || p.x > w + 30 || p.y > h + 30) return null;
           const exact = m.share_mode === 'exact';
           return (
-            <button key={m.id} onClick={() => onSelect(m)} aria-label={`${m.name}, your match`}
+            <button key={m.id} onClick={() => onSelect(m)} aria-label={m.matched ? `${m.name}, your match` : `${m.name}, ${m.score ?? ''}% match`}
               style={{ left: p.x, top: p.y }}
               className="pointer-events-auto absolute -translate-x-1/2 -translate-y-full flex flex-col items-center cursor-pointer group">
               <span className="relative block w-12 h-12 rounded-full border-[2.5px] border-gold shadow-lg bg-white dark:bg-navy-2 group-active:scale-95 transition">
@@ -203,7 +203,7 @@ export default function RadarMap({ pos, areas, pins, radiusKm, onArea, onSelect,
                   <Photo path={m.photos?.[0]} alt="" className="w-full h-full" />
                 </span>
                 <span className="absolute -top-1.5 -right-4 rounded-full bg-ink text-gold-soft text-[10px] font-semibold px-1.5 py-px shadow whitespace-nowrap">
-                  {exact ? 'Meet-up' : 'Match'}
+                  {exact ? 'Meet-up' : m.matched ? 'Match' : `${m.score ?? ''}%`}
                 </span>
               </span>
               <span className="w-[2px] h-3.5 rounded-full bg-ink dark:bg-gold-soft" />

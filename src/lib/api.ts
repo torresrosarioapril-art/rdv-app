@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 
 // ---------- Types returned by the database functions ----------
 export type Gender = 'man' | 'woman';
-export type Privacy = 'exact' | 'blur' | 'ghost';
+export type Privacy = 'exact' | 'blur' | 'map' | 'ghost';
 export type Plan = 'free' | 'plan1' | 'plan2';
 export type Verification = 'incomplete' | 'pending' | 'approved' | 'rejected' | 'changes_requested';
 
@@ -69,6 +69,7 @@ export interface MemberCard {
   distance_band?: string;
   match_id?: string;
   share_mode?: 'approx' | 'exact';
+  on_map?: boolean;
 }
 
 export interface Batch {

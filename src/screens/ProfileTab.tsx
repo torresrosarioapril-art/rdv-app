@@ -47,7 +47,7 @@ export default function ProfileTab({ view = 'profile', status, refresh, onEditPr
         {status.plan === 'plan2' && <Consultations status={status} refresh={refresh} />}
         <SectionTitle>Visibility & safety on the radar</SectionTitle>
         <Card className="!p-0 divide-y divide-slate-200 dark:divide-white/10 overflow-hidden">
-          <SettingRow icon={<Shield className="w-4 h-4" />} title="Safe Zones" summary={status.safe_zones_enabled ? 'Automatic Ghost at your saved places' : 'Locked · one-time add-on'}>
+          <SettingRow icon={<Shield className="w-4 h-4" />} title="Safe Zones" summary="Free · hidden automatically at home or work">
             <SafeZones status={status} bare />
           </SettingRow>
           <NearbyAlerts uid={status.user_id} />
@@ -388,7 +388,6 @@ function PlanCard({ status, refresh }: { status: Status; refresh: () => Promise<
       )}
       <div className="flex flex-wrap gap-2 pt-1">
         {paid && <Button variant="outline" onClick={() => startCheckout('portal').catch((e) => toast(e.message, 'err'))}><Crown className="w-4 h-4" />Billing & invoices</Button>}
-        {!status.safe_zones_enabled && <Button variant="outline" onClick={() => buy('safe_zones')}><Shield className="w-4 h-4" />Unlock Safe Zones</Button>}
       </div>
       <p className="text-[11px] text-slate-500">Plans renew automatically each month until cancelled. Payments are in test mode until Rendez-vous's trade license is active.</p>
 
@@ -451,19 +450,13 @@ export function SafeZones({ status, bare }: { status: Status; bare?: boolean }) 
   const { busy, run } = useAction();
   const toast = useToast();
   const load = () => listSafeZones().then(setZones as any).catch(() => {});
-  useEffect(() => { if (status.safe_zones_enabled) load(); }, [status.safe_zones_enabled]);
+  useEffect(() => { load(); }, []);
 
   const body = (
     <>
       {!bare && <h3 className="font-display text-lg flex items-center gap-2"><Shield className="w-5 h-5 text-gold" />Safe Zones</h3>}
-      <p className={bare ? 'text-[11px] text-slate-500' : 'text-sm text-slate-500'}>Save places like home or the office. Whenever your location shows you're inside one, you're switched to Ghost automatically, even if you forgot to turn it on. You become visible again once you leave.</p>
-      {!status.safe_zones_enabled ? (
-        <div className={cx("rounded-xl border border-dashed border-gold/40 text-center space-y-2", bare ? "p-3" : "p-4")}>
-          <Lock className="w-4 h-4 text-gold mx-auto" />
-          <p className="text-xs text-slate-600 dark:text-slate-300">A one-time add-on: automatic Ghost mode at the places you choose.</p>
-          <Button className="!py-1.5 !px-3 text-xs" onClick={() => startCheckout('safe_zones').catch((e) => toast(e.message, 'err'))}>Unlock Safe Zones</Button>
-        </div>
-      ) : (
+      <p className={bare ? 'text-[11px] text-slate-500' : 'text-sm text-slate-500'}>Free for everyone. Save places like home or the office: whenever you're inside one, you're hidden automatically, even if you forgot to go Ghost. You need at least one to show your pin on the map.</p>
+      {(
         <>
           {zones.map((z) => (
             <div key={z.id} className="flex items-center justify-between rounded-xl bg-slate-50 dark:bg-navy-3 p-3 text-sm">
