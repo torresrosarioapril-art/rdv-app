@@ -1,0 +1,46 @@
+# Builds the iPhone app in the cloud (Codemagic, Mac machines) and sends it to TestFlight.
+# Before the first run, in Codemagic: connect this GitHub repo, and add an App Store Connect API key
+# under Team integrations named "RDV App Store Connect". Then set APP_STORE_APPLE_ID below to the
+# Apple ID number of the "Rendez-vous" app record in App Store Connect.
+workflows:
+  ios-testflight:
+    name: RDV iPhone to TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: RDV App Store Connect
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.rendezvous.rdv
+      vars:
+        APP_STORE_APPLE_ID: 0000000000
+      node: 20
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Install
+        script: npm install
+      - name: Build the web app
+        script: npm run build
+      - name: Create or update the iOS project
+        script: |
+          [ -d ios ] || npx cap add ios
+          npx cap sync ios
+          sh native/ios-permissions.sh
+      - name: Signing
+        script: xcode-project use-profiles
+      - name: Build number
+        script: |
+          cd ios/App
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          agvtool new-version -all $((LATEST + 1))
+      - name: Build the app file
+        script: |
+          xcode-project build-ipa --workspace "ios/App/App.xcworkspace" --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

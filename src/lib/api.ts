@@ -361,7 +361,13 @@ export async function confirmWorkEmail(token: string) {
   return data as { ok: boolean; error?: string };
 }
 
+/** True inside the iPhone/Android app (Capacitor), false on the web. */
+export const isNativeApp = () => !!(window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.();
+
 export async function startCheckout(item: 'plan1' | 'plan2' | 'safe_zones' | 'swipe_refresh' | 'radar_unlock' | 'portal') {
+  // Apple and Google require their own in-app purchase for subscriptions bought in the app.
+  // Until that's built, the test app doesn't sell anything.
+  if (isNativeApp()) throw new Error("Plans and add-ons can't be bought in the test version of the app yet.");
   const { data, error } = await supabase.functions.invoke('create-checkout', {
     body: { item, return_url: window.location.origin },
   });

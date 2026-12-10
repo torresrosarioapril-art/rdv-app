@@ -1,0 +1,12 @@
+{
+  "appId": "com.rendezvous.rdv",
+  "appName": "Rendez-vous",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#0A1322"
+  },
+  "android": {
+    "backgroundColor": "#0A1322"
+  }
+}
