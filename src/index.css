@@ -63,3 +63,9 @@
 
 /* Icon discs: gold disc, navy icon, the same in both themes */
 .icon-disc { background: var(--color-gold-soft); color: var(--color-ink); }
+
+/* Gold foil (brand identity, Dec 2026): the Rendez-vous wordmark shines in gold foil on dark backgrounds */
+html.dark .foil-text {
+  background: linear-gradient(115deg, #a8842f 0%, #e6cd96 22%, #fff3d4 38%, #c9a24a 55%, #f2dfae 72%, #a8842f 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}

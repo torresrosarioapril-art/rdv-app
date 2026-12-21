@@ -189,7 +189,7 @@ function Shell({ status, refresh, theme, toggleTheme, onEditProfile }: {
           <button onClick={() => setTab('matches')} className="flex items-center gap-2 cursor-pointer min-w-0 text-left">
             <BrandLogo className="w-9 h-9 shrink-0" />
             <span className="min-w-0 overflow-hidden leading-tight">
-              <span className="block font-display text-lg sm:text-xl whitespace-nowrap">{BRAND.name}</span>
+              <span className="block font-display text-lg sm:text-xl whitespace-nowrap foil-text">{BRAND.name}</span>
               <span className="block font-display text-[11px] sm:text-xs text-gold italic truncate">{BRAND.tagline}</span>
             </span>
           </button>

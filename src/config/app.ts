@@ -17,7 +17,7 @@ export const BRAND = {
   short: 'RDV',
   tagline: '“Where intention meets the moment.”',
   pitch: "We were right next to each other and had no idea.",
-  logo: '/assets/brand/rdv_mark_gold.svg',      // gold monogram, transparent (brand guideline)
+  logo: '/assets/brand/rdv_mark_gold_foil.png', // gold foil monogram, transparent (brand guideline, Dec 2026)
   logoNavy: '/assets/brand/rdv_mark_navy.svg', // solid navy variation for light backgrounds
   icon: '/assets/brand/rdv_app_icon.png',
 };
