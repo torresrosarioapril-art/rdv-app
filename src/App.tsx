@@ -184,7 +184,7 @@ function Shell({ status, refresh, theme, toggleTheme, onEditProfile }: {
 
   return (
     <div className="min-h-screen pb-20 sm:pb-0">
-      <header className="sticky top-0 z-40 backdrop-blur bg-ivory/85 dark:bg-navy/85 border-b border-gold/30 dark:border-white/10">
+      <header className="sticky top-[env(safe-area-inset-top)] z-40 backdrop-blur bg-ivory/85 dark:bg-navy/85 border-b border-gold/30 dark:border-white/10">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-3">
           <button onClick={() => setTab('matches')} className="flex items-center gap-2 cursor-pointer min-w-0 text-left">
             <BrandLogo className="w-9 h-9 shrink-0" />

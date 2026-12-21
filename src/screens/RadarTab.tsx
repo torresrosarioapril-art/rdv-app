@@ -192,7 +192,7 @@ export default function RadarTab({ status, refreshStatus, onOpenChat, onOpenPlan
                 <RadarMap pos={pos} areas={areas} pins={mapPins} radiusKm={radius}
                   onSelect={(m) => (m.matched ? setSelected(m) : setStack({ area: null, focus: m.id }))}
                   onArea={(a) => setStack({ area: a.name })}
-                  youLabel={nearestArea(pos) ? `You · ${nearestArea(pos)}` : 'You'} />
+                  youLabel="You · only you see this spot" />
               </Suspense>
             ) : (
               <div className="h-full flex items-center justify-center text-sm text-slate-500 px-6 text-center">{geoErr || 'Finding your location…'}</div>

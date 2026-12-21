@@ -69,3 +69,10 @@ html.dark .foil-text {
   background: linear-gradient(115deg, #a8842f 0%, #e6cd96 22%, #fff3d4 38%, #c9a24a 55%, #f2dfae 72%, #a8842f 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+
+/* Home-screen app on iPhone: keep content below the clock and battery (status bar overlays the page) */
+#root { padding-top: env(safe-area-inset-top); }
+#root::before {
+  content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top);
+  background: #0a1322; z-index: 60; pointer-events: none;
+}
