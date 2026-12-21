@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { enablePush } from '@/lib/push';
 import { EyeOff, Heart, MapPin, MessageCircle, Radar as RadarIcon, ShieldCheck, X } from 'lucide-react';
 import {
   giveConsent, radar, startCheckout, radarConnect, radarPass, setPrivacy, updateMyLocation, type MemberCard, type Privacy, type RadarArea, type Status,
@@ -380,7 +381,7 @@ export function NearbyAlerts({ uid }: { uid: string }) {
     try {
       await saveNearbyAlert(uid, next);
       if (next.enabled && !prev.enabled) {
-        if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission().catch(() => {});
+        enablePush().catch(() => {});
         toast(`You'll be alerted when someone new at ${next.min_score}%+ is within ${next.radius_m >= 1000 ? next.radius_m / 1000 + ' km' : next.radius_m + ' m'}`);
       }
     } catch (e) { setPref(prev); toast(e instanceof Error ? e.message : 'Could not save', 'err'); }

@@ -16,6 +16,8 @@ import ReviewPage from '@/screens/ReviewPage';
 import { NextDateBanner } from '@/components/UpcomingDates';
 import { NotificationBell } from '@/components/NotificationBell';
 import { BrandLogo } from '@/components/BrandLogo';
+import { AppSetupBanner } from '@/components/PhoneAlerts';
+import { refreshPushSubscription } from '@/lib/push';
 
 export type Tab = 'radar' | 'matches' | 'chat' | 'profile' | 'settings';
 
@@ -142,7 +144,6 @@ function Shell({ status, refresh, theme, toggleTheme, onEditProfile }: {
           const where = d.within_m >= 1000 ? `${d.within_m / 1000} km` : `${d.within_m} m`;
           const text = `${d.name ?? 'A match'} (${d.score}% match) is within ${where} of you right now`;
           toast(`${text}. Open Radar to see.`);
-          try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('Rendez-vous', { body: text, icon: BRAND.icon }); } catch { /* ignore */ }
         }
       })
       .subscribe();
@@ -152,6 +153,26 @@ function Shell({ status, refresh, theme, toggleTheme, onEditProfile }: {
   useBackgroundLocation(status, refresh);
 
   const openChat = (matchId: string) => { setOpenMatch(matchId); setTab('chat'); };
+
+  // Phone alerts: keep this phone linked to the signed-in member, and open the right screen when an alert is tapped
+  useEffect(() => { refreshPushSubscription(); }, [status.user_id]);
+  useEffect(() => {
+    const go = (url: string) => {
+      try {
+        const q = new URL(url, window.location.origin).searchParams;
+        const open = q.get('open'); const match = q.get('match');
+        if (open === 'radar') setTab('radar');
+        else if (open === 'chat') { if (match) openChat(match); else setTab('chat'); }
+      } catch { /* ignore */ }
+    };
+    if (new URLSearchParams(window.location.search).get('open')) {
+      go(window.location.href);
+      try { const u = new URL(window.location.href); u.searchParams.delete('open'); u.searchParams.delete('match'); window.history.replaceState(null, '', u.toString()); } catch { /* ignore */ }
+    }
+    const onMsg = (e: MessageEvent) => { if (e.data?.type === 'rdv-open') go(e.data.url); };
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, []);
   const openPlan = () => { openSettings(); setTimeout(() => document.getElementById('plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); };
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
@@ -194,6 +215,7 @@ function Shell({ status, refresh, theme, toggleTheme, onEditProfile }: {
           </div>
         </div>
       </header>
+      <AppSetupBanner />
       <NextDateBanner events={events} onOpen={() => { setOpenMatch(null); setTab('chat'); setTimeout(() => document.getElementById('your-dates')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200); }} />
 
       <main className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-6">

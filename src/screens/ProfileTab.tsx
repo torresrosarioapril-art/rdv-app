@@ -15,6 +15,7 @@ import { Recorder } from '@/components/Recorder';
 import { SafetyStandardsModal } from '@/components/SafetyStandardsModal';
 import { NearbyAlerts, SettingRow } from '@/screens/RadarTab';
 import { WorkEmailCard } from '@/components/WorkEmail';
+import { PhoneAlertsCard } from '@/components/PhoneAlerts';
 
 export default function ProfileTab({ view = 'profile', status, refresh, onEditProfile, theme, onToggleTheme, onOpenSettings, onBack }: {
   view?: 'profile' | 'settings'; status: Status; refresh: () => Promise<void>; onEditProfile: (step?: number) => void;
@@ -56,6 +57,7 @@ export default function ProfileTab({ view = 'profile', status, refresh, onEditPr
         <SectionTitle>Work email & coworkers</SectionTitle>
         <WorkEmailCard />
         <SectionTitle>Notifications</SectionTitle>
+        <PhoneAlertsCard />
         {data && <NotificationSettings uid={data.profile.id} initial={data.priv.notify_prefs} />}
         <SectionTitle>Invite friends</SectionTitle>
         <Referral status={status} />
