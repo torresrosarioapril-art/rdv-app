@@ -77,7 +77,11 @@ export function VenueSearch({ value, onChange, label = 'Where', hint, placeholde
         feats.sort((a, b) => (Number(b.properties?.countrycode === 'AE') - Number(a.properties?.countrycode === 'AE')) || (dist(a) - dist(b)));
         setFound(feats.slice(0, 8).map((f: any) => {
           const p = f.properties ?? {};
-          const detail = [p.street, p.district ?? p.locality, p.city].filter(Boolean).join(', ');
+          // Use the Dubai area people know (DIFC, Marina, JBR…) when the place is inside it; maps often say Zaabeel for DIFC
+          const pt = { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
+          const known = DUBAI_AREAS.map((a) => ({ a, d: km(a, pt) })).sort((x, y) => x.d - y.d)[0];
+          const area = known && known.d <= 1.2 ? known.a.name : (p.district ?? p.locality);
+          const detail = [p.street, area, p.city].filter(Boolean).join(', ');
           return { name: p.name ?? detail, detail, lat: +f.geometry.coordinates[1].toFixed(6), lng: +f.geometry.coordinates[0].toFixed(6), venueId: null };
         }).filter((x: PickedPlace) => x.name));
       } catch { setFound([]); }
