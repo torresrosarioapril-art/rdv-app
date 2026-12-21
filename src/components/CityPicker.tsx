@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, MapPin } from 'lucide-react';
-import { COUNTRIES, GEOCODER_URL } from '@/config/app';
+import { COUNTRIES } from '@/config/app';
+import { placeSearch } from '@/lib/places';
 import { Field, Input, Select } from './ui';
 
 export interface Place { city: string; country: string; countryCode: string; lat: number; lng: number }
@@ -21,9 +22,7 @@ export function CityPicker({ value, onChange, required }: { value: Place | null;
       setLoading(true);
       try {
         const country = COUNTRIES.find(([c]) => c === code)?.[1] ?? '';
-        const url = `${GEOCODER_URL}?q=${encodeURIComponent(`${q} ${country}`)}&limit=10&lang=en&layer=city&layer=locality&layer=district`;
-        const r = await fetch(url);
-        const j = await r.json();
+        const j = await placeSearch(`q=${encodeURIComponent(`${q} ${country}`)}&limit=10&layer=city`);
         const seen = new Set<string>();
         const list: Place[] = (j.features ?? [])
           .filter((f: any) => (f.properties?.countrycode ?? '').toUpperCase() === code)

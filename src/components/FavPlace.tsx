@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import type { FavPlace } from '@/lib/api';
-import { GEOCODER_URL } from '@/config/app';
+import { placeSearch } from '@/lib/places';
 import { VenueSearch } from '@/components/VenueSearch';
 import { Input } from '@/components/ui';
 
@@ -16,13 +16,12 @@ export function FavPlaceEditor({ value, onChange }: { value: FavPlace | null; on
   const v: FavPlace = value ?? { name: '', lat: null as unknown as number, lng: null as unknown as number, why: '' };
   const hasPin = value?.lat != null && value?.lng != null;
 
-  // Name a spot tapped on the map (reverse lookup on the same free map service)
+  // Name a spot tapped on the map (reverse lookup through RDV place search)
   const dropPin = async (lat: number, lng: number) => {
     onChange({ ...v, lat, lng });
     setNaming(true);
     try {
-      const r = await fetch(`${GEOCODER_URL.replace(/\/api\/?$/, '/reverse')}?lat=${lat}&lon=${lng}&lang=en`);
-      const p = (await r.json()).features?.[0]?.properties ?? {};
+      const p = (await placeSearch(`lat=${lat}&lon=${lng}`, '/reverse')).features?.[0]?.properties ?? {};
       const name = p.name || [p.street, p.district ?? p.locality].filter(Boolean).join(', ');
       if (name) onChange({ ...v, lat, lng, name });
     } catch { /* keep the pin; the member can type a name */ }

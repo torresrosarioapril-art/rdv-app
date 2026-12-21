@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, MapPin, Search, Sparkles } from 'lucide-react';
-import { DUBAI_AREAS, GEOCODER_URL } from '@/config/app';
+import { DUBAI_AREAS } from '@/config/app';
+import { placeSearch } from '@/lib/places';
 
 const UAE_BBOX = '51.4,22.5,56.5,26.3'; // minLon,minLat,maxLon,maxLat
 import { listVenues, type Venue } from '@/lib/api';
@@ -65,10 +66,10 @@ export function VenueSearch({ value, onChange, label = 'Where', hint, placeholde
         // An area word in the search (DIFC, Marina…) becomes the place to search around.
         const { text, near } = splitArea(q);
         const centre = near ?? bias;
-        const base = `${GEOCODER_URL}?q=${encodeURIComponent(text)}&limit=15&lang=en&lat=${centre.lat}&lon=${centre.lng}&zoom=14&location_bias_scale=0.1`;
-        let feats: any[] = (await (await fetch(`${base}&bbox=${UAE_BBOX}`)).json()).features ?? [];
+        const base = `q=${encodeURIComponent(text)}&limit=15&lat=${centre.lat}&lon=${centre.lng}`;
+        let feats: any[] = (await placeSearch(`${base}&bbox=${UAE_BBOX}`)).features ?? [];
         if (feats.length < 3) {
-          const more: any[] = (await (await fetch(base)).json()).features ?? [];
+          const more: any[] = (await placeSearch(base)).features ?? [];
           feats = [...feats, ...more.filter((m) => !feats.some((x) => x.properties?.osm_id === m.properties?.osm_id))];
         }
         // UAE first, then nearest to the area typed (or to you)
