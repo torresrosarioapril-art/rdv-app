@@ -81,10 +81,17 @@ Deno.serve(async (req) => {
       if (lat && lon) endpoint += `&lat=${+lat}&lon=${+lon}`;
       if (p.get('bbox')) endpoint += '&countrySet=AE';
     }
-    const r = await fetch(endpoint);
-    if (!r.ok) { const t = (await r.text()).slice(0, 200); console.error('tomtom', r.status, t); return json({ features: [], upstream: r.status, detail: t.replace(KEY, '***')}, 502); }
-    const j = await r.json();
-    const feats = (j.results ?? []).map((x: any) => toFeature(x, cityMode)).filter(Boolean);
+    // Restaurants, cafés and venues first (points of interest), then streets and areas to fill the list
+    const urls = cityMode ? [endpoint] : [endpoint.replace('idxSet=POI,PAD,Addr,Str,Geo', 'idxSet=POI'), endpoint];
+    const results: any[] = [];
+    for (const u of urls) {
+      const r = await fetch(u);
+      if (!r.ok) { const t = (await r.text()).slice(0, 200); console.error('tomtom', r.status, t); if (!results.length) return json({ features: [], upstream: r.status }, 502); break; }
+      const j = await r.json();
+      for (const x of j.results ?? []) if (!results.some((y) => y.id === x.id)) results.push(x);
+      if (results.length >= limit) break;
+    }
+    const feats = results.slice(0, limit).map((x: any) => toFeature(x, cityMode)).filter(Boolean);
     return json({ type: 'FeatureCollection', features: feats });
   } catch (e) {
     console.error(e);

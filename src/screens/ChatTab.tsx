@@ -19,7 +19,7 @@ import { VenueSearch, type PickedPlace } from '@/components/VenueSearch';
 
 const fmt = (d: string) => new Date(d).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-// Opens Google Maps on the place by name plus its area and city (e.g. "Zuma, DIFC, Dubai"),
+// Opens Google Maps on the place by name plus its area and city (e.g. "CÉ LA VI, Downtown Dubai, Dubai"),
 // so a chain with several branches opens the right one
 const mapUrl = (i: Invitation) => {
   const name = (i.venue_name ?? '').trim();

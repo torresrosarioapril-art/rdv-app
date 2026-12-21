@@ -13,7 +13,7 @@ export interface PickedPlace { name: string; lat: number | null; lng: number | n
 // Searches lean towards Dubai unless the phone shares a location.
 const DEFAULT_BIAS = { lat: 25.2048, lng: 55.2708 };
 
-// Area words people add to a search ("Zuma DIFC", "sushi Marina"): used as the place to search around,
+// Area words people add to a search ("CÉ LA VI Downtown", "sushi Marina"): used as the place to search around,
 // not as part of the name, so the branch in that area comes first.
 const AREA_WORDS: [RegExp, { lat: number; lng: number }][] = [
   ...DUBAI_AREAS.map((a) => [new RegExp(`\\b${a.name.replace(/\s+/g, '\\s+')}\\b`, 'i'), a] as [RegExp, { lat: number; lng: number }]),
@@ -40,7 +40,7 @@ const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
  * Phase 1: search restaurants, cafés and other places on the map (OpenStreetMap via Photon), or type a name.
  * Phase 2: RDV partner venues (table `venues`, active = true) appear first with their perk; nothing else changes.
  */
-export function VenueSearch({ value, onChange, label = 'Where', hint, placeholder = 'e.g. Zuma DIFC' }: {
+export function VenueSearch({ value, onChange, label = 'Where', hint, placeholder = 'e.g. CÉ LA VI' }: {
   value: PickedPlace | null; onChange: (p: PickedPlace | null) => void; label?: string; hint?: string; placeholder?: string;
 }) {
   const [q, setQ] = useState(value?.name ?? '');
@@ -74,7 +74,11 @@ export function VenueSearch({ value, onChange, label = 'Where', hint, placeholde
         }
         // UAE first, then nearest to the area typed (or to you)
         const dist = (f: any) => km(centre, { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] });
-        feats.sort((a, b) => (Number(b.properties?.countrycode === 'AE') - Number(a.properties?.countrycode === 'AE')) || (dist(a) - dist(b)));
+        // UAE first, then places whose name matches what was typed (accents ignored: "ce la vi" finds CÉ LA VI), then nearest
+        const plain = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const typed = plain(text);
+        const named = (f: any) => Number(plain(String(f.properties?.name ?? '')).includes(typed));
+        feats.sort((a, b) => (Number(b.properties?.countrycode === 'AE') - Number(a.properties?.countrycode === 'AE')) || (named(b) - named(a)) || (dist(a) - dist(b)));
         setFound(feats.slice(0, 8).map((f: any) => {
           const p = f.properties ?? {};
           // Use the Dubai area people know (DIFC, Marina, JBR…) when the place is inside it; maps often say Zaabeel for DIFC
